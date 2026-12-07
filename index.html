@@ -1,0 +1,1623 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>萌娃成長合合樂 - 9階親子紀念版</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Matter.js 物理引擎 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+  <!-- Google Fonts: Noto Sans TC & Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;800;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background: radial-gradient(circle at 50% 12%, #311054 0%, #150826 55%, #090312 100%);
+      color: #ffffff;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* 背景星塵動畫 */
+    .star-bg {
+      background-image:
+        radial-gradient(2px 2px at 15% 25%, rgba(255, 255, 255, 0.8), transparent),
+        radial-gradient(2px 2px at 82% 18%, rgba(253, 224, 71, 0.85), transparent),
+        radial-gradient(1.5px 1.5px at 45% 75%, rgba(244, 114, 182, 0.8), transparent),
+        radial-gradient(2px 2px at 72% 85%, rgba(167, 139, 250, 0.85), transparent),
+        radial-gradient(1.5px 1.5px at 22% 62%, rgba(56, 189, 248, 0.8), transparent);
+      background-size: 400px 400px;
+      animation: starDrift 60s linear infinite;
+    }
+
+    @keyframes starDrift {
+      from { background-position: 0 0; }
+      to { background-position: 400px 400px; }
+    }
+
+    /* 遊戲玻璃罐容器 */
+    .jar-container {
+      position: relative;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(139, 92, 246, 0.14) 100%);
+      border: 3px solid rgba(251, 191, 36, 0.45);
+      border-top: none;
+      border-radius: 0 0 32px 32px;
+      box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.65),
+        inset 0 0 32px rgba(251, 191, 36, 0.12),
+        0 0 24px rgba(168, 85, 247, 0.25);
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 可愛立體果凍按鈕 */
+    .btn-bubbly {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), 0 8px 18px rgba(0, 0, 0, 0.3);
+    }
+    .btn-bubbly:hover {
+      transform: translateY(-2px);
+    }
+    .btn-bubbly:active {
+      transform: translateY(2px) scale(0.97);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+    }
+
+    /* 3D 全息閃卡特效 */
+    .holo-card {
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.15s ease-out, box-shadow 0.25s ease;
+      overflow: hidden;
+    }
+    .holo-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        125deg,
+        rgba(255, 255, 255, 0) 25%,
+        rgba(255, 255, 255, 0.42) 48%,
+        rgba(253, 224, 71, 0.32) 52%,
+        rgba(255, 255, 255, 0) 75%
+      );
+      transform: translateX(-120%);
+      transition: transform 0.6s ease;
+      pointer-events: none;
+    }
+    .holo-card:hover::after {
+      transform: translateX(120%);
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(251, 191, 36, 0.5);
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body class="star-bg flex flex-col items-center justify-between p-2 sm:p-4">
+
+  <!-- 頂部標題列：左側遊戲標題 + 右側卡牌冊與即時計分 -->
+  <header class="w-full max-w-5xl flex flex-wrap items-center justify-between gap-2 sm:gap-4 mb-2 sm:mb-4 z-10">
+    <!-- 左側標題 -->
+    <div class="flex items-center gap-2.5 sm:gap-3">
+      <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-amber-300 via-pink-400 to-purple-600 flex items-center justify-center text-xl sm:text-2xl shadow-lg border-2 border-yellow-200/80">
+        👑
+      </div>
+      <div>
+        <h1 class="text-lg sm:text-2xl font-black tracking-wide bg-clip-text text-transparent bg-gradient-to-r from-amber-200 via-pink-200 to-yellow-200">
+          虎虎的合成球球
+        </h1>
+        <p class="text-[11px] sm:text-xs text-purple-200/85 hidden sm:block">合成 Lv.7 與 Lv.9 解鎖專屬親子紀念閃卡！</p>
+      </div>
+    </div>
+
+    <!-- 右側功能列：音效 + 重新開始 + 親子卡牌冊 + 計分板 -->
+    <div class="flex items-center gap-1.5 sm:gap-2.5 ml-auto flex-wrap justify-end">
+      <button id="btn-sound" title="切換音效" class="btn-bubbly p-2 sm:p-2.5 rounded-2xl bg-slate-800/85 hover:bg-slate-700 border border-amber-300/35 text-sm sm:text-base flex items-center justify-center">
+        🔊
+      </button>
+
+      <button id="btn-restart-header" class="btn-bubbly px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl bg-purple-600/90 hover:bg-purple-500 text-white font-bold text-xs sm:text-sm flex items-center gap-1 border border-purple-300/35">
+        <span>🔄</span>
+        <span>重新開始</span>
+      </button>
+
+      <button id="btn-open-album" class="btn-bubbly px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 font-black text-xs sm:text-sm flex items-center gap-1.5 border border-yellow-100">
+        <span class="text-sm sm:text-base">🃏</span>
+        <span>親子卡牌冊</span>
+        <span id="card-badge" class="px-1.5 py-0.5 rounded-full bg-slate-900/90 text-amber-300 text-[11px] font-extrabold">
+          0 / 2
+        </span>
+      </button>
+
+      <!-- 右上角計分板 -->
+      <div class="px-3 py-1.5 sm:px-4 sm:py-2 rounded-2xl bg-slate-900/90 border-2 border-amber-400/50 shadow-lg text-right min-w-[100px] sm:min-w-[125px]">
+        <div class="text-[10px] sm:text-[11px] text-amber-300/90 font-bold tracking-wider">目前分數</div>
+        <div id="score-display" class="text-base sm:text-xl font-black text-yellow-300 leading-tight">0</div>
+        <div class="text-[10px] text-slate-400 font-semibold">最高：<span id="best-score-display" class="text-amber-200">0</span></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 卡牌解鎖頂部彈出通知 Toast -->
+  <div id="unlock-toast" class="fixed top-4 left-1/2 -translate-x-1/2 -translate-y-32 opacity-0 pointer-events-none z-50 transition-all duration-500">
+    <div class="px-5 py-3 rounded-full bg-gradient-to-r from-amber-300 via-yellow-400 to-orange-400 text-slate-950 font-black text-xs sm:text-sm shadow-2xl border-2 border-white flex items-center gap-2.5">
+      <span class="text-xl animate-bounce">🎉</span>
+      <span id="unlock-toast-text">恭喜解鎖專屬親子紀念閃卡！</span>
+    </div>
+  </div>
+
+  <!-- 主遊戲互動區：左側／中央投球罐 + 右側／下方資訊與進化圖 -->
+  <main class="w-full max-w-5xl flex-1 flex flex-col lg:flex-row items-center lg:items-start justify-center gap-4 sm:gap-6 my-auto">
+
+    <!-- 投球物理罐區域 -->
+    <div class="flex flex-col items-center">
+      <!-- 罐口頂部導引條 -->
+      <div class="w-full flex items-center justify-between px-3 py-1.5 rounded-t-2xl bg-slate-900/80 border-x-2 border-t-2 border-amber-400/45 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="text-amber-300 font-bold">下一顆：</span>
+          <div id="next-ball-preview" class="w-7 h-7 rounded-full border-2 border-amber-300 overflow-hidden bg-slate-800 flex items-center justify-center"></div>
+          <span id="next-ball-name" class="text-purple-200 font-bold text-[11px]">專注積木師</span>
+        </div>
+        <div id="combo-indicator" class="px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 font-extrabold text-[11px] opacity-0 transition-opacity">
+          🔥 連擊 x2
+        </div>
+      </div>
+
+      <!-- 物理畫布容器 -->
+      <div id="game-wrapper" class="jar-container">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- 遊戲結束覆蓋層 -->
+        <div id="gameover-overlay" class="hidden absolute inset-0 bg-slate-950/88 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center z-20">
+          <div class="text-5xl mb-3">👑</div>
+          <h2 class="text-2xl sm:text-3xl font-black text-amber-300 mb-2">罐子滿出來啦！</h2>
+          <p class="text-sm text-purple-200 mb-5">本次挑戰獲得了超棒的成長積分！</p>
+          <div class="w-full max-w-xs bg-slate-900/90 border border-amber-400/40 rounded-2xl p-4 mb-6 space-y-2">
+            <div class="flex justify-between text-sm">
+              <span class="text-slate-400">本次得分</span>
+              <span id="final-score" class="font-black text-yellow-300 text-lg">0</span>
+            </div>
+            <div class="flex justify-between text-sm">
+              <span class="text-slate-400">歷史最高</span>
+              <span id="final-best" class="font-black text-amber-400">0</span>
+            </div>
+            <div class="flex justify-between text-sm">
+              <span class="text-slate-400">親子閃卡收集</span>
+              <span id="final-cards" class="font-black text-pink-400">0 / 2</span>
+            </div>
+          </div>
+          <button id="btn-gameover-restart" class="btn-bubbly px-6 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-base">
+            🔄 再玩一局
+          </button>
+        </div>
+      </div>
+
+      <p class="text-[11px] sm:text-xs text-purple-200/75 mt-2 text-center">
+        💡 移動滑鼠或手指瞄準，點擊／放開即可丟出萌娃球球，相同球球相撞會進化！
+      </p>
+    </div>
+
+    <!-- 右側：9 階萌娃成長梯 + 卡牌解鎖任務提示 -->
+    <aside class="w-full max-w-md lg:w-80 flex flex-col gap-3 sm:gap-4">
+      <!-- 親子卡牌解鎖目標卡 -->
+      <div class="p-3.5 sm:p-4 rounded-3xl bg-slate-900/80 border border-amber-400/35 shadow-xl">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-sm sm:text-base font-black text-amber-300 flex items-center gap-1.5">
+            <span>✨</span>
+            <span>親子閃卡解鎖條件</span>
+          </h2>
+          <button id="btn-restart-top" class="text-[11px] text-purple-300 hover:text-white underline">
+            重置本局
+          </button>
+        </div>
+        <div class="space-y-2 text-xs">
+          <div class="p-2.5 rounded-2xl bg-pink-500/15 border border-pink-400/30 flex items-center gap-2.5">
+            <span class="px-2 py-0.5 rounded-lg bg-pink-500 text-white font-black text-[10px]">SSR</span>
+            <div>
+              <div class="font-bold text-pink-200">虎虎與媽媽的歡樂時光</div>
+              <div class="text-[11px] text-slate-300">合成出 <span class="text-amber-300 font-bold">Lv.7 星星小王子</span> 解鎖</div>
+            </div>
+          </div>
+          <div class="p-2.5 rounded-2xl bg-amber-500/15 border border-amber-400/35 flex items-center gap-2.5">
+            <span class="px-2 py-0.5 rounded-lg bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 font-black text-[10px]">UR</span>
+            <div>
+              <div class="font-bold text-amber-200">虎虎與爸爸的幸福瞬間</div>
+              <div class="text-[11px] text-slate-300">合成出 <span class="text-amber-300 font-bold">Lv.9 安全帽超人</span> 解鎖</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 9 階萌娃球球進化表 -->
+      <div class="p-3.5 sm:p-4 rounded-3xl bg-slate-900/80 border border-purple-400/30 shadow-xl">
+        <h2 class="text-sm sm:text-base font-black text-purple-200 mb-2.5 flex items-center gap-1.5">
+          <span>🌈</span>
+          <span>9 階萌娃球球成長梯</span>
+        </h2>
+        <div id="evolution-list" class="grid grid-cols-3 gap-2">
+          <!-- 由 JS 動態生成 9 階預覽 -->
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ==================== 親子卡牌冊 Modal ==================== -->
+  <div id="album-modal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-md z-40 flex items-center justify-center p-3 sm:p-6">
+    <div class="w-full max-w-3xl max-h-[90vh] rounded-3xl bg-slate-900 border-2 border-amber-400/50 shadow-2xl flex flex-col overflow-hidden">
+      <!-- 頂部標題列 -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-amber-400/30 bg-slate-900/90">
+        <div class="flex items-center gap-3">
+          <span class="text-2xl sm:text-3xl">📖</span>
+          <div>
+            <h2 class="text-base sm:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-300 to-pink-300">
+              專屬親子紀念卡牌冊
+            </h2>
+            <p class="text-[11px] sm:text-xs text-purple-200/85">卡牌冊僅收錄與爸爸／媽媽的 2 張珍藏合照，合成出 Lv.7 與 Lv.9 即可永久解鎖！</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 sm:gap-3 ml-auto">
+          <div class="px-3 py-1 rounded-full bg-amber-400/20 border border-amber-400/55 text-amber-300 text-xs sm:text-sm font-black">
+            收集進度：<span id="modal-card-count">0 / 2</span>
+          </div>
+          <button id="btn-close-album" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center text-lg font-bold border border-white/15">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- 卡牌清單捲動區 -->
+      <div class="p-4 sm:p-6 overflow-y-auto space-y-6">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm sm:text-base font-black text-amber-300 flex items-center gap-2">
+              <span>👑</span>
+              <span>專屬親子紀念閃卡（僅收錄與爸爸／媽媽的珍藏合照）</span>
+            </h3>
+            <span class="text-xs text-purple-300/80 hidden sm:inline">點擊已解鎖卡片可放大並體驗 3D 閃卡</span>
+          </div>
+          <div id="special-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- 由 JS 動態生成 SSR & UR 雙紀念卡 -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 單張卡牌放大詳細檢視彈窗 ==================== -->
+  <div id="card-detail-modal" class="hidden fixed inset-0 bg-black/90 backdrop-blur-lg z-50 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm flex flex-col items-center">
+      <div id="detail-card-wrapper" class="holo-card w-full rounded-3xl p-4 bg-gradient-to-br from-amber-300 via-yellow-500 to-rose-500 shadow-2xl border-2 border-white">
+        <div class="bg-slate-950 rounded-2xl p-3.5 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <span id="detail-rarity" class="px-2.5 py-0.5 rounded-full text-xs font-black bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950">UR</span>
+            <span id="detail-tag" class="text-[11px] text-amber-300 font-bold">至高傳說合照</span>
+          </div>
+          <div class="w-full aspect-[3/4] rounded-xl overflow-hidden border border-amber-300/40 mb-3 bg-slate-900">
+            <img id="detail-img" src="" alt="紀念卡大圖" class="w-full h-full object-cover" />
+          </div>
+          <h3 id="detail-title" class="text-lg font-black text-amber-200 mb-1">標題</h3>
+          <p id="detail-lore" class="text-xs text-slate-300 leading-relaxed">故事描述</p>
+        </div>
+      </div>
+      <button id="btn-close-detail" class="btn-bubbly mt-5 px-6 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-sm border border-white/25">
+        關閉檢視
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. 遊戲資料設定：9 階萌娃球球 + 2 張專屬親子紀念閃卡（全內建向量美術編碼）
+     * ============================================================================
+     */
+    const BALL_TIERS = [
+      {
+        id: 'tier_1',
+        level: 1,
+        name: "爬爬小虎寶",
+        radius: 22,
+        score: 2,
+        colorMain: "#60A5FA",
+        colorLight: "#DBEAFE",
+        colorDark: "#1D4ED8",
+        emoji: "👶"
+      },
+      {
+        id: 'tier_2',
+        level: 2,
+        name: "專注積木師",
+        radius: 29,
+        score: 5,
+        colorMain: "#34D399",
+        colorLight: "#D1FAE5",
+        colorDark: "#047857",
+        emoji: "🧱"
+      },
+      {
+        id: 'tier_3',
+        level: 3,
+        name: "帳篷小探險",
+        radius: 36,
+        score: 10,
+        colorMain: "#F87171",
+        colorLight: "#FEE2E2",
+        colorDark: "#B91C1C",
+        emoji: "⛺"
+      },
+      {
+        id: 'tier_4',
+        level: 4,
+        name: "可愛比YA小帥哥",
+        radius: 44,
+        score: 20,
+        colorMain: "#F472B6",
+        colorLight: "#FCE7F3",
+        colorDark: "#BE185D",
+        emoji: "✌️"
+      },
+      {
+        id: 'tier_5',
+        level: 5,
+        name: "滑板小騎士",
+        radius: 53,
+        score: 40,
+        colorMain: "#38BDF8",
+        colorLight: "#E0F2FE",
+        colorDark: "#0369A1",
+        emoji: "🛴"
+      },
+      {
+        id: 'tier_6',
+        level: 6,
+        name: "球池開心果",
+        radius: 62,
+        score: 80,
+        colorMain: "#FB923C",
+        colorLight: "#FFEDD5",
+        colorDark: "#C2410C",
+        emoji: "😄"
+      },
+      {
+        id: 'tier_7',
+        level: 7,
+        name: "星星小王子",
+        radius: 72,
+        score: 150,
+        colorMain: "#FBBF24",
+        colorLight: "#FEF3C7",
+        colorDark: "#B45309",
+        emoji: "⭐"
+      },
+      {
+        id: 'tier_8',
+        level: 8,
+        name: "恐龍小怪獸",
+        radius: 83,
+        score: 260,
+        colorMain: "#A855F7",
+        colorLight: "#F3E8FF",
+        colorDark: "#6B21A8",
+        emoji: "🦖"
+      },
+      {
+        id: 'tier_9',
+        level: 9,
+        name: "安全帽超人",
+        radius: 95,
+        score: 500,
+        colorMain: "#4ADE80",
+        colorLight: "#DCFCE7",
+        colorDark: "#15803D",
+        emoji: "🚴"
+      }
+    ];
+
+    // 只有這 2 張與爸爸／媽媽的合照才是卡牌（合成出 Lv.7 與 Lv.9 時解鎖）
+    const SPECIAL_CARDS = [
+      {
+        id: 'special_ssr',
+        unlockLevel: 7,
+        unlockHint: "首次合成出「Lv.7 星星小王子」即可解鎖！",
+        rarity: "SSR",
+        rarityLabel: "SSR 特別紀念閃卡",
+        rarityColor: "from-pink-500 via-purple-500 to-indigo-500",
+        cardTitle: "黃衣小王子與媽媽的歡樂時光",
+        cardTag: "珍藏親子合照・No.01",
+        cardLore: "戴眼鏡長髮媽媽拿麥克風溫柔微笑，身旁的小王子穿著黃色薄紗披風露出燦爛笑容，定格最溫馨的快樂時刻！"
+      },
+      {
+        id: 'special_ur',
+        unlockLevel: 9,
+        unlockHint: "首次合成出「Lv.9 安全帽超人」即可解鎖！",
+        rarity: "UR",
+        rarityLabel: "UR 傳說紀念閃卡",
+        rarityColor: "from-yellow-300 via-amber-500 to-rose-500",
+        cardTitle: "星星小王子與爸爸的幸福瞬間",
+        cardTag: "至高傳說合照・No.02",
+        cardLore: "戴黑框眼鏡與黑口罩的爸爸緊緊抱著頭戴黃色星星皇冠、調皮吐舌頭燦笑的小王子，展現父子間最幸福的奇蹟！"
+      }
+    ];
+
+    const SPAWNABLE_MAX_LEVEL = 4; // 每次投放只會出現 Lv.1 ~ Lv.4
+
+    /**
+     * ============================================================================
+     * 1.5 內建專屬萌娃球球與親子合照 SVG Data URI 生成器（免上傳、打開即刻呈現）
+     * ============================================================================
+     */
+    function svgToDataUri(svgString) {
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgString.trim());
+    }
+
+    function getBabyBaseFaceSvg(expression = 'happy') {
+      let eyes = `
+        <circle cx="84" cy="104" r="6.5" fill="#1e293b"/>
+        <circle cx="86" cy="102" r="2.2" fill="#ffffff"/>
+        <circle cx="116" cy="104" r="6.5" fill="#1e293b"/>
+        <circle cx="118" cy="102" r="2.2" fill="#ffffff"/>
+      `;
+      if (expression === 'laugh') {
+        eyes = `
+          <path d="M76 105 Q84 96 92 105" stroke="#1e293b" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <path d="M108 105 Q116 96 124 105" stroke="#1e293b" stroke-width="4" fill="none" stroke-linecap="round"/>
+        `;
+      } else if (expression === 'side') {
+        eyes = `
+          <circle cx="86" cy="104" r="6.5" fill="#1e293b"/>
+          <circle cx="88" cy="102" r="2.2" fill="#ffffff"/>
+          <circle cx="118" cy="104" r="6.5" fill="#1e293b"/>
+          <circle cx="120" cy="102" r="2.2" fill="#ffffff"/>
+        `;
+      }
+
+      let mouth = `<path d="M90 122 Q100 132 110 122" stroke="#991b1b" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+      if (expression === 'openLaugh' || expression === 'laugh') {
+        mouth = `
+          <path d="M86 120 Q100 140 114 120 Z" fill="#e11d48" stroke="#881337" stroke-width="2.5"/>
+          <path d="M91 129 Q100 135 109 129 Q105 137 95 137 Z" fill="#fda4af"/>
+          <rect x="91" y="120" width="18" height="4" rx="1.5" fill="#ffffff"/>
+        `;
+      } else if (expression === 'focus') {
+        mouth = `<path d="M93 125 Q100 123 107 125" stroke="#9f1239" stroke-width="3.2" fill="none" stroke-linecap="round"/>`;
+      }
+
+      return `
+        <circle cx="62" cy="108" r="9" fill="#f3b68c" stroke="#d99366" stroke-width="2"/>
+        <circle cx="138" cy="108" r="9" fill="#f3b68c" stroke="#d99366" stroke-width="2"/>
+        <rect x="65" y="66" width="70" height="76" rx="34" fill="#fbd0af" stroke="#e09f73" stroke-width="2.5"/>
+        <ellipse cx="78" cy="115" rx="7" ry="4.5" fill="#fda4af" opacity="0.7"/>
+        <ellipse cx="122" cy="115" rx="7" ry="4.5" fill="#fda4af" opacity="0.7"/>
+        <path d="M77 92 Q84 88 91 92" stroke="#1e293b" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M109 92 Q116 88 123 92" stroke="#1e293b" stroke-width="3" fill="none" stroke-linecap="round"/>
+        ${eyes}
+        <path d="M98 111 Q100 115 103 111" stroke="#c27849" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        ${mouth}
+      `;
+    }
+
+    function generateBallSvgDataUri(level) {
+      switch (level) {
+        case 1:
+          return svgToDataUri(`
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+              <defs><linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#93c5fd"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs>
+              <rect width="200" height="200" fill="url(#bg1)"/>
+              <rect x="0" y="145" width="70" height="55" fill="#ef4444" opacity="0.8"/>
+              <rect x="70" y="145" width="60" height="55" fill="#f8fafc" opacity="0.9"/>
+              <rect x="130" y="145" width="70" height="55" fill="#22c55e" opacity="0.8"/>
+              <path d="M55 138 Q100 125 145 138 L156 185 L44 185 Z" fill="#fef9c3" stroke="#d97706" stroke-width="2"/>
+              <circle cx="80" cy="158" r="6" fill="#92400e"/><circle cx="76" cy="153" r="2.5" fill="#92400e"/><circle cx="84" cy="153" r="2.5" fill="#92400e"/>
+              <circle cx="120" cy="158" r="6" fill="#92400e"/><circle cx="116" cy="153" r="2.5" fill="#92400e"/><circle cx="124" cy="153" r="2.5" fill="#92400e"/>
+              <rect x="134" y="164" width="22" height="20" rx="4" fill="#334155"/>
+              <line x1="134" y1="174" x2="156" y2="174" stroke="#cbd5e1" stroke-width="3"/>
+              <ellipse cx="64" cy="182" rx="13" ry="8" fill="#fbd0af" stroke="#d99366" stroke-width="2"/>
+              <ellipse cx="136" cy="182" rx="13" ry="8" fill="#fbd0af" stroke="#d99366" stroke-width="2"/>
+              ${getBabyBaseFaceSvg('happy')}
+              <path d="M66 88 Q68 54 100 54 Q132 54 134 88 Q118 76 100 76 Q82 76 66 88 Z" fill="#1e293b"/>
+            </svg>
+          `);
+
+        case 2:
+          return svgToDataUri(`
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+              <defs><linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#6ee7b7"/><stop offset="100%" stop-color="#059669"/></linearGradient></defs>
+              <rect width="200" height="200" fill="url(#bg2)"/>
+              <path d="M48 135 Q100 122 152 135 L165 180 L35 180 Z" fill="#1e293b"/>
+              ${getBabyBaseFaceSvg('focus')}
+              <path d="M66 88 Q68 54 100 54 Q132 54 134 88 Q118 75 100 75 Q82 75 66 88 Z" fill="#0f172a"/>
+              <rect x="0" y="156" width="200" height="44" fill="#f8fafc"/>
+              <rect x="44" y="144" width="24" height="28" rx="5" fill="#f59e0b" stroke="#b45309" stroke-width="2"/>
+              <text x="56" y="163" font-size="14" font-weight="900" fill="#fff" text-anchor="middle">3</text>
+              <rect x="76" y="144" width="24" height="28" rx="5" fill="#ef4444" stroke="#991b1b" stroke-width="2"/>
+              <text x="88" y="163" font-size="14" font-weight="900" fill="#fff" text-anchor="middle">2</text>
+              <rect x="108" y="144" width="24" height="28" rx="5" fill="#a855f7" stroke="#6b21a8" stroke-width="2"/>
+              <text x="120" y="163" font-size="14" font-weight="900" fill="#fff" text-anchor="middle">6</text>
+              <rect x="140" y="144" width="24" height="28" rx="5" fill="#3b82f6" stroke="#1d4ed8" stroke-width="2"/>
+              <text x="152" y="163" font-size="14" font-weight="900" fill="#fff" text-anchor="middle">1</text>
+            </svg>
+          `);
+
+        case 3:
+          return svgToDataUri(`
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+              <defs><linearGradient id="bg3" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fca5a5"/><stop offset="100%" stop-color="#b91c1c"/></linearGradient></defs>
+              <rect width="200" height="200" fill="url(#bg3)"/>
+              <path d="M0 58 Q100 18 200 58 L200 0 L0 0 Z" fill="#ef4444" stroke="#991b1b" stroke-width="3"/>
+              <path d="M50 135 Q100 124 150 135 L162 200 L38 200 Z" fill="#18181b"/>
+              <ellipse cx="105" cy="172" rx="22" ry="15" fill="#d97706"/>
+              <circle cx="118" cy="162" r="10" fill="#d97706"/>
+              <circle cx="122" cy="159" r="2" fill="#18181b"/>
+              <ellipse cx="118" cy="151" rx="5" ry="4" fill="#f97316"/>
+              <circle cx="152" cy="65" r="11" fill="#fbd0af" stroke="#d99366" stroke-width="2"/>
+              ${getBabyBaseFaceSvg('happy')}
+              <path d="M66 88 Q68 54 100 54 Q132 54 134 88 Q118 75 100 75 Q82 75 66 88 Z" fill="#0f172a"/>
+            </svg>
+          `);
+
+        case 4:
+          return svgToDataUri(`
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+              <defs><linearGradient id="bg4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fbcfe8"/><stop offset="100%" stop-color="#db2777"/></linearGradient></defs>
+              <rect width="200" height="200" fill="url(#bg4)"/>
+              <path d="M50 138 Q100 126 150 138 L162 200 L38 200 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+              ${getBabyBaseFaceSvg('happy')}
+              <path d="M64 88 Q66 46 100 46 Q134 46 136 88 Q100 72 64 88 Z" fill="#1e293b" stroke="#7e22ce" stroke-width="3"/>
+              <g transform="translate(36, 108)">
+                <rect x="6" y="0" width="9" height="32" rx="4.5" transform="rotate(-18 10 25)" fill="#fbd0af" stroke="#d99366" stroke-width="2"/>
+                <rect x="18" y="0" width="9" height="32" rx="4.5" transform="rotate(16 20 25)" fill="#fbd0af" stroke="#d99366" stroke-width="2"/>
+                <rect x="4" y="24" width="26" height="22" rx="10" fill="#fbd0af" stroke="#d99366" stroke-width="2"/>
+              </g>
+            </svg>
+          `);
+
+        case 5:
+          return svgToDataUri(`
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+              <defs><linearGradient id="bg5" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#0284c7"/></linearGradient></defs>
+              <rect width="200" height="200" fill="url(#bg5)"/>
+              <path d="M52 132 Q100 122 148 132 L156 185 L44 185 Z" fill="#fefce8" stroke="#cbd5e1" stroke-width="2"/>
+              ${getBabyBaseFaceSvg('happy')}
+              <path d="M66 88 Q68 54 100 54 Q132 54 134 88 Q118 75 100 75 Q82 75 66 88 Z" fill="#1e293b"/>
+              <rect x="95" y="148" width="10" height="52" fill="#0ea5e9" stroke="#0369a1" stroke-width="2"/>
+              <rect x="52" y="144" width="96" height="10" rx="5" fill="#0284c7" stroke="#0369a1" stroke-width="2"/>
+              <circle cx="66" cy="149" r="10" fill="#fbd0af" stroke="#d99366" stroke-width="2"/>
+              <circle cx="134" cy="149" r="10" fill="#fbd0af" stroke="#d99366" stroke-width="2"/>
+            </svg>
+          `);
+
+        case 6:
+          return svgToDataUri(`
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+              <defs><linearGradient id="bg6" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient></defs>
+              <rect width="200" height="200" fill="url(#bg6)"/>
+              <circle cx="30" cy="36" r="12" fill="#bae6fd" opacity="0.8"/>
+              <circle cx="168" cy="48" r="14" fill="#fed7aa" opacity="0.85"/>
+              <circle cx="165" cy="165" r="15" fill="#ffffff" opacity="0.85"/>
+              <circle cx="34" cy="160" r="13" fill="#fde047" opacity="0.8"/>
+              <path d="M48 136 Q100 124 152 136 L162 200 L38 200 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+              <text x="100" y="176" font-size="22" font-weight="900" fill="#1e3a8a" text-anchor="middle">BOY</text>
+              ${getBabyBaseFaceSvg('laugh')}
+              <path d="M66 88 Q68 54 100 54 Q132 54 134 88 Q118 75 100 75 Q82 75 66 88 Z" fill="#1e293b"/>
+            </svg>
+          `);
+
+        case 7:
+          return svgToDataUri(`
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+              <defs><linearGradient id="bg7" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#d97706"/></linearGradient></defs>
+              <rect width="200" height="200" fill="url(#bg7)"/>
+              <path d="M42 136 Q100 122 158 136 L172 200 L28 200 Z" fill="#fef08a" stroke="#eab308" stroke-width="2.5"/>
+              <path d="M60 136 L100 195 L140 136" fill="#fde047" opacity="0.75"/>
+              ${getBabyBaseFaceSvg('happy')}
+              <path d="M66 88 Q68 54 100 54 Q132 54 134 88 Q118 75 100 75 Q82 75 66 88 Z" fill="#1e293b"/>
+              <path d="M66 74 Q100 62 134 74" stroke="#ef4444" stroke-width="4" fill="none"/>
+              <polygon points="80,54 83,62 91,62 85,67 87,75 80,70 73,75 75,67 69,62 77,62" fill="#facc15" stroke="#ca8a04" stroke-width="1.5"/>
+              <polygon points="100,48 104,57 113,57 106,63 108,72 100,66 92,72 94,63 87,57 96,57" fill="#fde047" stroke="#ca8a04" stroke-width="1.5"/>
+              <polygon points="120,54 123,62 131,62 125,67 127,75 120,70 113,75 115,67 109,62 117,62" fill="#facc15" stroke="#ca8a04" stroke-width="1.5"/>
+            </svg>
+          `);
+
+        case 8:
+          return svgToDataUri(`
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+              <defs><linearGradient id="bg8" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#d8b4fe"/><stop offset="100%" stop-color="#6b21a8"/></linearGradient></defs>
+              <rect width="200" height="200" fill="url(#bg8)"/>
+              <path d="M48 142 Q100 130 152 142 L162 200 L38 200 Z" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+              <text x="100" y="182" font-size="24" font-weight="900" fill="#92400e" text-anchor="middle">HI!</text>
+              <ellipse cx="100" cy="96" rx="52" ry="56" fill="#94a3b8" stroke="#475569" stroke-width="3"/>
+              <polygon points="84,42 92,26 100,40" fill="#64748b"/>
+              <polygon points="100,40 108,26 116,42" fill="#64748b"/>
+              ${getBabyBaseFaceSvg('openLaugh')}
+              <polygon points="74,74 80,84 86,74 92,84 98,74 104,84 110,74 116,84 122,74" fill="#f8fafc"/>
+              <polygon points="78,144 84,135 90,144 96,135 102,144 108,135 114,144 120,135" fill="#f8fafc"/>
+            </svg>
+          `);
+
+        case 9:
+        default:
+          return svgToDataUri(`
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+              <defs><linearGradient id="bg9" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#86efac"/><stop offset="100%" stop-color="#15803d"/></linearGradient></defs>
+              <rect width="200" height="200" fill="url(#bg9)"/>
+              <path d="M48 138 Q100 126 152 138 L162 200 L38 200 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+              ${getBabyBaseFaceSvg('side')}
+              <path d="M56 84 Q58 34 100 34 Q142 34 144 84 Q100 72 56 84 Z" fill="#1e293b" stroke="#0f172a" stroke-width="2.5"/>
+              <path d="M74 42 Q100 34 126 42 L120 74 Q100 68 80 74 Z" fill="#4ade80"/>
+              <path d="M88 38 L112 38 L108 72 L92 72 Z" fill="#1e293b"/>
+              <g transform="translate(22, 62)">
+                <rect x="6" y="10" width="7" height="24" rx="3.5" transform="rotate(-22 8 28)" fill="#fbd0af" stroke="#d99366" stroke-width="1.5"/>
+                <rect x="14" y="4" width="7" height="26" rx="3.5" transform="rotate(-8 16 28)" fill="#fbd0af" stroke="#d99366" stroke-width="1.5"/>
+                <rect x="23" y="4" width="7" height="26" rx="3.5" transform="rotate(8 25 28)" fill="#fbd0af" stroke="#d99366" stroke-width="1.5"/>
+                <rect x="31" y="10" width="7" height="24" rx="3.5" transform="rotate(22 33 28)" fill="#fbd0af" stroke="#d99366" stroke-width="1.5"/>
+                <rect x="35" y="26" width="16" height="7" rx="3.5" transform="rotate(15 36 28)" fill="#fbd0af" stroke="#d99366" stroke-width="1.5"/>
+                <circle cx="23" cy="34" r="14" fill="#fbd0af" stroke="#d99366" stroke-width="2"/>
+              </g>
+            </svg>
+          `);
+      }
+    }
+
+    function generateSpecialCardSvgDataUri(cardId) {
+      if (cardId === 'special_ssr') {
+        return svgToDataUri(`
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+            <defs>
+              <linearGradient id="ssrBg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fdf2f8"/>
+                <stop offset="50%" stop-color="#fae8ff"/>
+                <stop offset="100%" stop-color="#fef3c7"/>
+              </linearGradient>
+            </defs>
+            <rect width="300" height="400" fill="url(#ssrBg)"/>
+            <rect x="0" y="0" width="300" height="170" fill="#fde68a" opacity="0.45"/>
+            <line x1="0" y1="170" x2="300" y2="170" stroke="#d97706" stroke-width="3" opacity="0.3"/>
+            <text x="34" y="54" font-size="22">💖</text>
+            <text x="242" y="64" font-size="22">✨</text>
+            <text x="155" y="46" font-size="18">🌸</text>
+            <g transform="translate(16, 65)">
+              <path d="M34 65 Q30 165 24 225 L128 225 Q122 165 118 65 Z" fill="#451a03"/>
+              <path d="M22 175 Q76 160 130 175 L142 335 L10 335 Z" fill="#1e293b"/>
+              <rect x="44" y="52" width="64" height="76" rx="30" fill="#fbd0af" stroke="#d99366" stroke-width="2"/>
+              <path d="M44 76 Q58 50 76 50 Q94 50 108 76 Q88 64 44 76 Z" fill="#451a03"/>
+              <rect x="50" y="80" width="22" height="15" rx="4" fill="none" stroke="#1e293b" stroke-width="2.5"/>
+              <rect x="80" y="80" width="22" height="15" rx="4" fill="none" stroke="#1e293b" stroke-width="2.5"/>
+              <line x1="72" y1="87" x2="80" y2="87" stroke="#1e293b" stroke-width="2.5"/>
+              <circle cx="61" cy="87" r="3" fill="#1e293b"/>
+              <circle cx="91" cy="87" r="3" fill="#1e293b"/>
+              <path d="M64 106 Q76 118 88 106 Z" fill="#ffffff" stroke="#9f1239" stroke-width="2"/>
+              <rect x="82" y="138" width="10" height="44" rx="4" transform="rotate(-15 86 155)" fill="#334155"/>
+              <circle cx="80" cy="134" r="11" fill="#cbd5e1" stroke="#64748b" stroke-width="2"/>
+              <circle cx="72" cy="166" r="12" fill="#fbd0af" stroke="#d99366" stroke-width="2"/>
+            </g>
+            <g transform="translate(148, 125)">
+              <path d="M22 128 Q74 114 126 128 L138 275 L10 275 Z" fill="#fef08a" stroke="#eab308" stroke-width="2.5"/>
+              <path d="M36 128 L74 220 L112 128" fill="#fde047" opacity="0.8"/>
+              <rect x="42" y="48" width="64" height="68" rx="30" fill="#fbd0af" stroke="#d99366" stroke-width="2"/>
+              <path d="M43 70 Q46 40 74 40 Q102 40 105 70 Q88 58 74 58 Q60 58 43 70 Z" fill="#1e293b"/>
+              <circle cx="60" cy="82" r="5" fill="#1e293b"/><circle cx="62" cy="80" r="1.8" fill="#fff"/>
+              <circle cx="88" cy="82" r="5" fill="#1e293b"/><circle cx="90" cy="80" r="1.8" fill="#fff"/>
+              <ellipse cx="54" cy="92" rx="6" ry="3.5" fill="#fda4af"/>
+              <ellipse cx="94" cy="92" rx="6" ry="3.5" fill="#fda4af"/>
+              <path d="M62 98 Q74 110 86 98 Z" fill="#ffffff" stroke="#be123c" stroke-width="2"/>
+            </g>
+          </svg>
+        `);
+      } else {
+        return svgToDataUri(`
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400">
+            <defs>
+              <linearGradient id="urBg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fef9c3"/>
+                <stop offset="50%" stop-color="#fed7aa"/>
+                <stop offset="100%" stop-color="#fecdd3"/>
+              </linearGradient>
+            </defs>
+            <rect width="300" height="400" fill="url(#urBg)"/>
+            <circle cx="150" cy="180" r="120" fill="#fde047" opacity="0.35"/>
+            <text x="28" y="54" font-size="24">🌟</text>
+            <text x="244" y="58" font-size="24">👑</text>
+            <text x="240" y="130" font-size="20">💛</text>
+            <g transform="translate(18, 48)">
+              <path d="M12 165 Q80 145 148 165 L162 352 L0 352 Z" fill="#1e293b"/>
+              <rect x="42" y="42" width="76" height="88" rx="34" fill="#e5a97c" stroke="#c28356" stroke-width="2"/>
+              <path d="M42 68 Q46 32 80 32 Q114 32 118 68 Q96 54 80 54 Q64 54 42 68 Z" fill="#0f172a"/>
+              <rect x="48" y="70" width="26" height="17" rx="4" fill="none" stroke="#0f172a" stroke-width="3"/>
+              <rect x="86" y="70" width="26" height="17" rx="4" fill="none" stroke="#0f172a" stroke-width="3"/>
+              <line x1="74" y1="78" x2="86" y2="78" stroke="#0f172a" stroke-width="3"/>
+              <path d="M54 79 Q61 73 68 79" stroke="#0f172a" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+              <path d="M92 79 Q99 73 106 79" stroke="#0f172a" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+              <path d="M46 92 L114 92 L108 124 Q80 134 52 124 Z" fill="#18181b" stroke="#09090b" stroke-width="2"/>
+            </g>
+            <g transform="translate(96, 86)">
+              <path d="M22 142 Q92 124 162 142 L178 314 L6 314 Z" fill="#fef08a" stroke="#eab308" stroke-width="3"/>
+              <path d="M44 142 L92 250 L140 142" fill="#fde047" opacity="0.85"/>
+              <rect x="18" y="195" width="34" height="22" rx="11" fill="#e5a97c" stroke="#c28356" stroke-width="2"/>
+              <rect x="132" y="195" width="34" height="22" rx="11" fill="#e5a97c" stroke="#c28356" stroke-width="2"/>
+              <rect x="52" y="48" width="80" height="84" rx="38" fill="#fbd0af" stroke="#d99366" stroke-width="2.5"/>
+              <path d="M54 74 Q58 38 92 38 Q126 38 130 74 Q110 60 92 60 Q74 60 54 74 Z" fill="#1e293b"/>
+              <path d="M54 58 Q92 44 130 58" stroke="#ef4444" stroke-width="4.5" fill="none"/>
+              <polygon points="68,36 72,45 81,45 74,51 76,60 68,54 60,60 62,51 55,45 64,45" fill="#facc15" stroke="#ca8a04" stroke-width="1.5"/>
+              <polygon points="92,28 96,38 106,38 98,44 101,54 92,48 83,54 86,44 78,38 88,38" fill="#fde047" stroke="#ca8a04" stroke-width="1.5"/>
+              <polygon points="116,36 120,45 129,45 122,51 124,60 116,54 108,60 110,51 103,45 112,45" fill="#facc15" stroke="#ca8a04" stroke-width="1.5"/>
+              <path d="M66 86 Q74 77 82 86" stroke="#1e293b" stroke-width="3.8" fill="none" stroke-linecap="round"/>
+              <path d="M102 86 Q110 77 118 86" stroke="#1e293b" stroke-width="3.8" fill="none" stroke-linecap="round"/>
+              <ellipse cx="66" cy="98" rx="8" ry="4.5" fill="#fda4af" opacity="0.8"/>
+              <ellipse cx="118" cy="98" rx="8" ry="4.5" fill="#fda4af" opacity="0.8"/>
+              <path d="M74 104 Q92 122 110 104 Z" fill="#e11d48" stroke="#881337" stroke-width="2.5"/>
+              <rect x="78" y="104" width="28" height="5" rx="2" fill="#ffffff"/>
+              <path d="M84 112 Q92 127 100 112 Z" fill="#fb7185" stroke="#be123c" stroke-width="1.5"/>
+            </g>
+          </svg>
+        `);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 2. Web Audio API 可愛清脆音效引擎
+     * ============================================================================
+     */
+    class SoundEffects {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playDrop() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(190, now + 0.12);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      }
+
+      playMerge(level, combo = 1) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const baseFreq = 320 + level * 55 + Math.min(combo, 6) * 25;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, now + 0.18);
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.2);
+      }
+
+      playUnlock() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const now = this.ctx.currentTime + idx * 0.09;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.35);
+        });
+      }
+    }
+
+    const sound = new SoundEffects();
+
+    /**
+     * ============================================================================
+     * 3. 存檔狀態與照片載入快取系統 (完全內建、免上傳)
+     * ============================================================================
+     */
+    const STORAGE_KEY = 'cute_baby_merge_cards_9tier_v2';
+
+    let gameState = {
+      score: 0,
+      bestScore: 0,
+      seenLevels: [1],
+      unlockedCardIds: [],
+      currentLevel: 1,
+      nextLevel: 2,
+      aimX: 180,
+      canDrop: true,
+      isGameOver: false,
+      dangerTime: 0,
+      comboCount: 0,
+      lastMergeTime: 0
+    };
+
+    const imageCache = {};
+
+    function loadSaveData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (typeof parsed.bestScore === 'number') {
+            gameState.bestScore = parsed.bestScore;
+          }
+          if (Array.isArray(parsed.seenLevels)) {
+            gameState.seenLevels = Array.from(new Set([1, ...parsed.seenLevels]));
+          }
+          if (Array.isArray(parsed.unlockedCardIds)) {
+            gameState.unlockedCardIds = Array.from(new Set(parsed.unlockedCardIds));
+          }
+        }
+      } catch (e) {
+        console.warn('讀取進度失敗:', e);
+      }
+    }
+
+    function saveGameData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          bestScore: gameState.bestScore,
+          seenLevels: gameState.seenLevels,
+          unlockedCardIds: gameState.unlockedCardIds
+        }));
+      } catch (e) {
+        console.warn('儲存進度失敗:', e);
+      }
+    }
+
+    // 自訂圖片預設路徑：請將圖片放在 index.html 同層的 images 資料夾
+    // 球體：1.jpg ~ 9.jpg；SSR：mom.jpg；UR：dad.jpg
+    const CUSTOM_IMAGE_BASE_PATH = './images/';
+
+    function getItemImageSrc(item) {
+      if (item.level) {
+        return `${CUSTOM_IMAGE_BASE_PATH}${item.level}.jpg`;
+      }
+      if (item.id === 'special_ssr') {
+        return `${CUSTOM_IMAGE_BASE_PATH}mom.jpg`;
+      }
+      if (item.id === 'special_ur') {
+        return `${CUSTOM_IMAGE_BASE_PATH}dad.jpg`;
+      }
+      return generateSpecialCardSvgDataUri(item.id);
+    }
+
+    function preloadImageForItem(item) {
+      const src = getItemImageSrc(item);
+      const img = new Image();
+      const entry = { img, loaded: false, src };
+      imageCache[item.id] = entry;
+
+      img.onload = () => {
+        entry.loaded = true;
+        renderNextBallPreview();
+        renderEvolutionList();
+      };
+
+      // 若自訂圖片不存在或格式無法讀取，回退到原本內建 SVG，避免遊戲畫面空白
+      img.onerror = () => {
+        const fallbackSrc = item.level
+          ? generateBallSvgDataUri(item.level)
+          : generateSpecialCardSvgDataUri(item.id);
+        entry.src = fallbackSrc;
+        img.src = fallbackSrc;
+      };
+
+      img.src = src;
+    }
+
+    function preloadAllImages() {
+      BALL_TIERS.forEach(preloadImageForItem);
+      SPECIAL_CARDS.forEach(preloadImageForItem);
+    }
+
+    /**
+     * ============================================================================
+     * 4. 繪製圓形裁切萌娃球球與合成粒子特效
+     * ============================================================================
+     */
+    let particles = [];
+    let floatingTexts = [];
+
+    function spawnMergeParticles(x, y, colorMain, colorLight) {
+      for (let i = 0; i < 18; i++) {
+        const angle = (Math.PI * 2 * i) / 18 + Math.random() * 0.25;
+        const speed = 2 + Math.random() * 4.5;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          radius: 3 + Math.random() * 4,
+          color: i % 2 === 0 ? colorMain : colorLight,
+          alpha: 1,
+          decay: 0.025 + Math.random() * 0.02
+        });
+      }
+    }
+
+    function spawnFloatingText(x, y, text, color = '#FDE047') {
+      floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        alpha: 1,
+        vy: -1.4
+      });
+    }
+
+    function updateAndDrawEffects() {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.08;
+        p.alpha -= p.decay;
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy;
+        ft.alpha -= 0.02;
+        if (ft.alpha <= 0) {
+          floatingTexts.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = ft.alpha;
+        ctx.font = '900 16px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#090312';
+        ctx.fillText(ft.text, ft.x + 1.5, ft.y + 1.5);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+    }
+
+    function drawBabyBall(x, y, angle, tier, scale = 1) {
+      const r = tier.radius * scale;
+      if (r <= 1) return;
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+
+      // 圓形裁切區域
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+
+      const cacheEntry = imageCache[tier.id];
+      if (cacheEntry && cacheEntry.loaded && cacheEntry.img.complete) {
+        const img = cacheEntry.img;
+        const imgAspect = img.width / img.height;
+        let drawW = r * 2;
+        let drawH = r * 2;
+        if (imgAspect > 1) {
+          drawW = drawH * imgAspect;
+        } else {
+          drawH = drawW / imgAspect;
+        }
+        ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+      } else {
+        const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+        grad.addColorStop(0, tier.colorLight);
+        grad.addColorStop(1, tier.colorMain);
+        ctx.fillStyle = grad;
+        ctx.fill();
+      }
+
+      // 球體高光立體感
+      const shine = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.05, -r * 0.25, -r * 0.25, r * 0.65);
+      shine.addColorStop(0, 'rgba(255,255,255,0.38)');
+      shine.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = shine;
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+
+      ctx.restore();
+
+      // 彩色發光外框
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.beginPath();
+      ctx.arc(0, 0, r - 1.5, 0, Math.PI * 2);
+      ctx.strokeStyle = tier.colorMain;
+      ctx.lineWidth = Math.max(2.5, r * 0.08);
+      ctx.stroke();
+
+      // 右下角等級小徽章
+      const badgeR = Math.max(8, Math.min(13, r * 0.28));
+      const bx = r * 0.66;
+      const by = r * 0.66;
+      ctx.beginPath();
+      ctx.arc(bx, by, badgeR, 0, Math.PI * 2);
+      ctx.fillStyle = '#0f172a';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = tier.colorLight;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `900 ${Math.round(badgeR * 1.1)}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tier.level, bx, by + 0.5);
+      ctx.restore();
+    }
+
+    /**
+     * ============================================================================
+     * 5. 介面更新與親子卡牌冊渲染
+     * ============================================================================
+     */
+    function updateScoreUI() {
+      document.getElementById('score-display').textContent = gameState.score.toLocaleString();
+      document.getElementById('best-score-display').textContent = gameState.bestScore.toLocaleString();
+      const countText = `${gameState.unlockedCardIds.length} / ${SPECIAL_CARDS.length}`;
+      document.getElementById('card-badge').textContent = countText;
+      document.getElementById('modal-card-count').textContent = countText;
+    }
+
+    function addScore(points) {
+      gameState.score += points;
+      if (gameState.score > gameState.bestScore) {
+        gameState.bestScore = gameState.score;
+      }
+      saveGameData();
+      updateScoreUI();
+    }
+
+    function showUnlockToast(message) {
+      const toast = document.getElementById('unlock-toast');
+      const textEl = document.getElementById('unlock-toast-text');
+      textEl.textContent = message;
+      toast.classList.remove('-translate-y-32', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('-translate-y-32', 'opacity-0');
+      }, 3800);
+    }
+
+    function handleTierReached(level) {
+      if (!gameState.seenLevels.includes(level)) {
+        gameState.seenLevels.push(level);
+        saveGameData();
+        renderEvolutionList();
+      }
+
+      SPECIAL_CARDS.forEach(card => {
+        if (level >= card.unlockLevel && !gameState.unlockedCardIds.includes(card.id)) {
+          gameState.unlockedCardIds.push(card.id);
+          saveGameData();
+          updateScoreUI();
+          sound.playUnlock();
+          showUnlockToast(`🎉 解鎖親子閃卡：【${card.cardTitle}】！`);
+        }
+      });
+    }
+
+    function renderNextBallPreview() {
+      const nextTier = BALL_TIERS[gameState.nextLevel - 1];
+      const previewEl = document.getElementById('next-ball-preview');
+      const nameEl = document.getElementById('next-ball-name');
+      if (!nextTier || !previewEl) return;
+      const src = getItemImageSrc(nextTier);
+      previewEl.innerHTML = `<img src="${src}" alt="${nextTier.name}" class="w-full h-full object-cover" />`;
+      nameEl.textContent = `Lv.${nextTier.level} ${nextTier.name}`;
+    }
+
+    function renderEvolutionList() {
+      const container = document.getElementById('evolution-list');
+      if (!container) return;
+      container.innerHTML = '';
+
+      BALL_TIERS.forEach(tier => {
+        const isSeen = gameState.seenLevels.includes(tier.level);
+        const src = getItemImageSrc(tier);
+        const div = document.createElement('div');
+        div.className = `p-2 rounded-2xl border flex flex-col items-center text-center transition-all ${
+          isSeen
+            ? 'bg-slate-800/85 border-amber-300/40'
+            : 'bg-slate-900/60 border-white/10 opacity-60'
+        }`;
+        div.innerHTML = `
+          <div class="w-10 h-10 rounded-full overflow-hidden border-2 mb-1" style="border-color:${tier.colorMain}">
+            <img src="${src}" alt="${tier.name}" class="w-full h-full object-cover ${isSeen ? '' : 'grayscale blur-[1px]'}" />
+          </div>
+          <div class="text-[10px] font-black text-amber-300">Lv.${tier.level}</div>
+          <div class="text-[10px] text-slate-200 font-bold truncate w-full">${tier.name}</div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function renderAlbumModal() {
+      const grid = document.getElementById('special-cards-grid');
+      grid.innerHTML = '';
+
+      SPECIAL_CARDS.forEach(card => {
+        const isUnlocked = gameState.unlockedCardIds.includes(card.id);
+        const src = getItemImageSrc(card);
+
+        const cardEl = document.createElement('div');
+        cardEl.className = `holo-card rounded-3xl p-1 bg-gradient-to-br ${
+          isUnlocked ? card.rarityColor : 'from-slate-700 to-slate-800'
+        } shadow-xl ${isUnlocked ? 'cursor-pointer' : 'opacity-85'}`;
+
+        cardEl.innerHTML = `
+          <div class="bg-slate-950 rounded-[22px] p-3.5 h-full flex flex-col">
+            <div class="flex items-center justify-between mb-2">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-gradient-to-r ${card.rarityColor} text-slate-950">
+                ${card.rarityLabel}
+              </span>
+              <span class="text-[11px] font-bold ${isUnlocked ? 'text-emerald-400' : 'text-slate-400'}">
+                ${isUnlocked ? '✨ 已收藏' : '🔒 未解鎖'}
+              </span>
+            </div>
+
+            <div class="relative w-full aspect-[3/4] rounded-2xl overflow-hidden bg-slate-900 border border-white/10 mb-3 flex items-center justify-center">
+              ${
+                isUnlocked
+                  ? `<img src="${src}" alt="${card.cardTitle}" class="w-full h-full object-cover" />`
+                  : `<div class="p-4 text-center flex flex-col items-center gap-2">
+                      <span class="text-4xl">🔒</span>
+                      <div class="text-xs font-bold text-slate-300">${card.unlockHint}</div>
+                    </div>`
+              }
+            </div>
+
+            <h4 class="text-base font-black ${isUnlocked ? 'text-amber-200' : 'text-slate-400'} mb-1">
+              ${isUnlocked ? card.cardTitle : '？？？神秘親子紀念閃卡'}
+            </h4>
+            <p class="text-xs text-slate-300/90 leading-relaxed flex-1">
+              ${isUnlocked ? card.cardLore : card.unlockHint}
+            </p>
+          </div>
+        `;
+
+        if (isUnlocked) {
+          cardEl.addEventListener('click', () => openCardDetailModal(card));
+        }
+        grid.appendChild(cardEl);
+      });
+    }
+
+    function openCardDetailModal(card) {
+      document.getElementById('detail-rarity').textContent = card.rarity;
+      document.getElementById('detail-tag').textContent = card.cardTag;
+      document.getElementById('detail-img').src = getItemImageSrc(card);
+      document.getElementById('detail-title').textContent = card.cardTitle;
+      document.getElementById('detail-lore').textContent = card.cardLore;
+      document.getElementById('card-detail-modal').classList.remove('hidden');
+    }
+
+    // 3D 卡片傾斜互動
+    const detailWrapper = document.getElementById('detail-card-wrapper');
+    detailWrapper.addEventListener('pointermove', (e) => {
+      const rect = detailWrapper.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width - 0.5;
+      const y = (e.clientY - rect.top) / rect.height - 0.5;
+      detailWrapper.style.transform = `perspective(700px) rotateY(${x * 22}deg) rotateX(${-y * 22}deg) scale(1.03)`;
+    });
+    detailWrapper.addEventListener('pointerleave', () => {
+      detailWrapper.style.transform = 'perspective(700px) rotateY(0deg) rotateX(0deg) scale(1)';
+    });
+
+    /**
+     * ============================================================================
+     * 6. Matter.js 物理引擎設定與 9 階合成核心邏輯
+     * ============================================================================
+     */
+    const { Engine, World, Bodies, Body, Events, Composite } = Matter;
+
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const gameWrapper = document.getElementById('game-wrapper');
+
+    let BOARD_WIDTH = 380;
+    let BOARD_HEIGHT = 540;
+    const DANGER_LINE_Y = 98;
+    const SPAWN_Y = 48;
+
+    function calculateBoardSize() {
+      const maxW = Math.min(window.innerWidth - 24, 410);
+      const maxH = Math.min(window.innerHeight - 190, 560);
+      BOARD_WIDTH = Math.max(300, maxW);
+      BOARD_HEIGHT = Math.max(430, maxH);
+
+      gameWrapper.style.width = `${BOARD_WIDTH}px`;
+      gameWrapper.style.height = `${BOARD_HEIGHT}px`;
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = BOARD_WIDTH * dpr;
+      canvas.height = BOARD_HEIGHT * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      gameState.aimX = Math.max(30, Math.min(BOARD_WIDTH - 30, gameState.aimX));
+    }
+
+    const engine = Engine.create({
+      gravity: { x: 0, y: 1.15 }
+    });
+    const world = engine.world;
+
+    let wallBodies = [];
+    function createWalls() {
+      if (wallBodies.length > 0) {
+        World.remove(world, wallBodies);
+      }
+      const thick = 60;
+      const ground = Bodies.rectangle(BOARD_WIDTH / 2, BOARD_HEIGHT + thick / 2, BOARD_WIDTH + 100, thick, {
+        isStatic: true,
+        friction: 0.4,
+        restitution: 0.2,
+        label: 'wall'
+      });
+      const leftWall = Bodies.rectangle(-thick / 2, BOARD_HEIGHT / 2, thick, BOARD_HEIGHT * 2, {
+        isStatic: true,
+        friction: 0.2,
+        restitution: 0.2,
+        label: 'wall'
+      });
+      const rightWall = Bodies.rectangle(BOARD_WIDTH + thick / 2, BOARD_HEIGHT / 2, thick, BOARD_HEIGHT * 2, {
+        isStatic: true,
+        friction: 0.2,
+        restitution: 0.2,
+        label: 'wall'
+      });
+      wallBodies = [ground, leftWall, rightWall];
+      World.add(world, wallBodies);
+    }
+
+    function createBallBody(x, y, level) {
+      const tier = BALL_TIERS[level - 1];
+      const body = Bodies.circle(x, y, tier.radius, {
+        restitution: 0.22,
+        friction: 0.15,
+        frictionAir: 0.008,
+        density: 0.0015 * level,
+        label: 'baby_ball'
+      });
+      body.tierLevel = level;
+      body.isMerging = false;
+      body.spawnScale = 0.25;
+      body.createdAt = performance.now();
+      return body;
+    }
+
+    function pickRandomSpawnLevel() {
+      return Math.floor(Math.random() * SPAWNABLE_MAX_LEVEL) + 1;
+    }
+
+    function dropCurrentBall() {
+      if (!gameState.canDrop || gameState.isGameOver) return;
+      const tier = BALL_TIERS[gameState.currentLevel - 1];
+      const clampedX = Math.max(tier.radius + 4, Math.min(BOARD_WIDTH - tier.radius - 4, gameState.aimX));
+
+      const ball = createBallBody(clampedX, SPAWN_Y, gameState.currentLevel);
+      ball.spawnScale = 1;
+      World.add(world, ball);
+      sound.playDrop();
+
+      gameState.canDrop = false;
+      gameState.currentLevel = gameState.nextLevel;
+      gameState.nextLevel = pickRandomSpawnLevel();
+      renderNextBallPreview();
+
+      setTimeout(() => {
+        if (!gameState.isGameOver) {
+          gameState.canDrop = true;
+        }
+      }, 420);
+    }
+
+    // 碰撞合成監聽
+    Events.on(engine, 'collisionStart', (event) => {
+      if (gameState.isGameOver) return;
+      const pairs = event.pairs;
+
+      for (let i = 0; i < pairs.length; i++) {
+        const { bodyA, bodyB } = pairs[i];
+        if (bodyA.label !== 'baby_ball' || bodyB.label !== 'baby_ball') continue;
+        if (bodyA.isMerging || bodyB.isMerging) continue;
+        if (bodyA.tierLevel !== bodyB.tierLevel) continue;
+
+        bodyA.isMerging = true;
+        bodyB.isMerging = true;
+
+        const level = bodyA.tierLevel;
+        const midX = (bodyA.position.x + bodyB.position.x) / 2;
+        const midY = (bodyA.position.y + bodyB.position.y) / 2;
+
+        World.remove(world, [bodyA, bodyB]);
+
+        const now = performance.now();
+        if (now - gameState.lastMergeTime < 1400) {
+          gameState.comboCount++;
+        } else {
+          gameState.comboCount = 1;
+        }
+        gameState.lastMergeTime = now;
+
+        const comboEl = document.getElementById('combo-indicator');
+        if (gameState.comboCount >= 2) {
+          comboEl.textContent = `🔥 連擊 x${gameState.comboCount}`;
+          comboEl.classList.remove('opacity-0');
+          clearTimeout(comboEl._hideTimer);
+          comboEl._hideTimer = setTimeout(() => comboEl.classList.add('opacity-0'), 1500);
+        }
+
+        if (level < BALL_TIERS.length) {
+          const nextLevel = level + 1;
+          const nextTier = BALL_TIERS[nextLevel - 1];
+          const newBall = createBallBody(midX, midY, nextLevel);
+          World.add(world, newBall);
+
+          const gained = nextTier.score * gameState.comboCount;
+          addScore(gained);
+          sound.playMerge(nextLevel, gameState.comboCount);
+          spawnMergeParticles(midX, midY, nextTier.colorMain, nextTier.colorLight);
+          spawnFloatingText(midX, midY - 12, `+${gained}`);
+          handleTierReached(nextLevel);
+        } else {
+          // 兩顆 Lv.9 安全帽超人終極合體大煙火！
+          const bonus = 1500 * gameState.comboCount;
+          addScore(bonus);
+          sound.playUnlock();
+          spawnMergeParticles(midX, midY, '#FDE047', '#F472B6');
+          spawnMergeParticles(midX, midY, '#4ADE80', '#60A5FA');
+          spawnFloatingText(midX, midY - 18, `🎆 終極超人合體 +${bonus}！`, '#FDE047');
+        }
+      }
+    });
+
+    /**
+     * ============================================================================
+     * 7. 指標與觸控瞄準操作
+     * ============================================================================
+     */
+    function updateAimFromClientX(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      const relX = clientX - rect.left;
+      const tier = BALL_TIERS[gameState.currentLevel - 1];
+      gameState.aimX = Math.max(tier.radius + 4, Math.min(BOARD_WIDTH - tier.radius - 4, relX));
+    }
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (gameState.isGameOver) return;
+      updateAimFromClientX(e.clientX);
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (gameState.isGameOver) return;
+      updateAimFromClientX(e.clientX);
+      dropCurrentBall();
+    });
+
+    /**
+     * ============================================================================
+     * 8. 主渲染與物理迴圈
+     * ============================================================================
+     */
+    let lastFrameTime = performance.now();
+
+    function renderLoop(now) {
+      const dt = Math.min(32, now - lastFrameTime);
+      lastFrameTime = now;
+
+      if (!gameState.isGameOver) {
+        Engine.update(engine, dt);
+      }
+
+      ctx.clearRect(0, 0, BOARD_WIDTH, BOARD_HEIGHT);
+
+      // 繪製頂部紅色警戒虛線
+      ctx.save();
+      ctx.setLineDash([7, 7]);
+      ctx.strokeStyle = gameState.dangerTime > 0 ? 'rgba(248, 113, 113, 0.9)' : 'rgba(248, 113, 113, 0.42)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, DANGER_LINE_Y);
+      ctx.lineTo(BOARD_WIDTH, DANGER_LINE_Y);
+      ctx.stroke();
+      ctx.restore();
+
+      // 繪製瞄準輔助線與待投放球球
+      if (gameState.canDrop && !gameState.isGameOver) {
+        const curTier = BALL_TIERS[gameState.currentLevel - 1];
+        ctx.save();
+        ctx.setLineDash([4, 6]);
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(gameState.aimX, SPAWN_Y + curTier.radius);
+        ctx.lineTo(gameState.aimX, BOARD_HEIGHT);
+        ctx.stroke();
+        ctx.restore();
+
+        drawBabyBall(gameState.aimX, SPAWN_Y, 0, curTier, 1);
+      }
+
+      // 繪製罐內所有物理球球並檢查警戒線溢位
+      const bodies = Composite.allBodies(world);
+      let anyAboveDanger = false;
+
+      for (let i = 0; i < bodies.length; i++) {
+        const b = bodies[i];
+        if (b.label !== 'baby_ball') continue;
+
+        if (b.spawnScale < 1) {
+          b.spawnScale = Math.min(1, b.spawnScale + 0.12);
+        }
+
+        const tier = BALL_TIERS[b.tierLevel - 1];
+        drawBabyBall(b.position.x, b.position.y, b.angle, tier, b.spawnScale);
+
+        if (!gameState.isGameOver && now - b.createdAt > 1200) {
+          if (b.position.y - tier.radius < DANGER_LINE_Y && b.speed < 0.65) {
+            anyAboveDanger = true;
+          }
+        }
+      }
+
+      if (!gameState.isGameOver) {
+        if (anyAboveDanger) {
+          gameState.dangerTime += dt;
+          if (gameState.dangerTime > 1800) {
+            triggerGameOver();
+          }
+        } else {
+          gameState.dangerTime = Math.max(0, gameState.dangerTime - dt * 1.5);
+        }
+      }
+
+      updateAndDrawEffects();
+      requestAnimationFrame(renderLoop);
+    }
+
+    function triggerGameOver() {
+      gameState.isGameOver = true;
+      document.getElementById('final-score').textContent = gameState.score.toLocaleString();
+      document.getElementById('final-best').textContent = gameState.bestScore.toLocaleString();
+      document.getElementById('final-cards').textContent = `${gameState.unlockedCardIds.length} / ${SPECIAL_CARDS.length}`;
+      document.getElementById('gameover-overlay').classList.remove('hidden');
+    }
+
+    function restartGame() {
+      const bodies = Composite.allBodies(world).filter(b => b.label === 'baby_ball');
+      World.remove(world, bodies);
+      particles = [];
+      floatingTexts = [];
+      gameState.score = 0;
+      gameState.currentLevel = 1;
+      gameState.nextLevel = 2;
+      gameState.canDrop = true;
+      gameState.isGameOver = false;
+      gameState.dangerTime = 0;
+      gameState.comboCount = 0;
+
+      document.getElementById('gameover-overlay').classList.add('hidden');
+      updateScoreUI();
+      renderNextBallPreview();
+    }
+
+    /**
+     * ============================================================================
+     * 9. 按鈕與彈窗事件綁定
+     * ============================================================================
+     */
+    document.getElementById('btn-sound').addEventListener('click', () => {
+      const isMuted = sound.toggleMute();
+      document.getElementById('btn-sound').textContent = isMuted ? '🔇' : '🔊';
+    });
+
+    document.getElementById('btn-open-album').addEventListener('click', () => {
+      renderAlbumModal();
+      document.getElementById('album-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-close-album').addEventListener('click', () => {
+      document.getElementById('album-modal').classList.add('hidden');
+    });
+
+    document.getElementById('btn-close-detail').addEventListener('click', () => {
+      document.getElementById('card-detail-modal').classList.add('hidden');
+    });
+
+    document.getElementById('btn-restart-top').addEventListener('click', restartGame);
+    document.getElementById('btn-restart-header').addEventListener('click', restartGame);
+    document.getElementById('btn-gameover-restart').addEventListener('click', restartGame);
+
+    window.addEventListener('resize', () => {
+      calculateBoardSize();
+      createWalls();
+    });
+
+    /**
+     * ============================================================================
+     * 10. 遊戲啟動初始化
+     * ============================================================================
+     */
+    window.addEventListener('load', () => {
+      loadSaveData();
+      preloadAllImages();
+      calculateBoardSize();
+      createWalls();
+      updateScoreUI();
+      renderNextBallPreview();
+      renderEvolutionList();
+      requestAnimationFrame(renderLoop);
+    });
+  </script>
+</body>
+</html>
